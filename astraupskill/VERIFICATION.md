@@ -1,14 +1,40 @@
 # Verification and limits
 
-Executed command from the staged w25 project:
+## What was executed (historical record)
+
+One command, recorded in [evidence/results.json](evidence/results.json):
 
 ```text
 node --experimental-vm-modules --test tests/runtime-lock-service-lab.test.mjs
 ```
 
-The updated runtime lab passes six cases: non-owner release has no save or audit; owner release writes RELEASED version 2 and audits; expired renewal refuses without mutation; eligible RELEASED reacquire reaches a repository VERSION_CONFLICT and records contention plus conflict audit; ACTIVE acquisition returns LOCK_HELD before repository contention writes; and an ADMIN release plus owner renewal verifies override metadata and an ISO lease expiry. Results are recorded in the root-owned check artifacts and the staged evidence log.
+Recorded result: `"passed": true`, `"executedTests": 6`, `"exitCode": 0`, 7.04 s, run on
+2026-09-22 in a staging copy (the `cwd` is a staging directory, not this clone). The log the JSON
+names (`crud-b05-astra-runtime.log`) is not committed; only the JSON is. Nothing was re-run while
+this documentation was refined.
 
-The lab executes the real LockService, state machine, and time helper with explicit in-memory repository and audit doubles. The expiry adapter returns an empty list, so zero-audit claims apply only when no cleanup rows are returned. It does not execute a durable repository, API routes, a database version predicate, transaction rollback, or multiple workers. No production correctness blanket is claimed. Before release, run the project's normal typecheck and provider-backed tests, especially for optimistic contention and cleanup persistence.
-## Astra execution evidence
+## What the six cases execute
 
-The captured focused production-source suite executed 6 tests: all passed, zero failed and zero skipped. Read the [captured output](evidence/crud-b05-astra-runtime.log) and [exact command and limits](evidence/results.json). Earlier check records remain preserved in the workspace.
+The real `LockService` (`src/services/lockService.ts`), state machine, scope-key helper
+(`src/domain/locks/types.ts:156-158`) and time helper (`src/lib/utils/time.ts`), with explicit
+in-memory repository and audit doubles (`tests/runtime-lock-service-lab.test.mjs:9-17`). Cases are
+tabulated in 03.
+
+## Limits (from results.json, still accurate)
+
+- No Next route, real repository persistence, expiry scan, multi-process contention or durable
+  audit was executed. The expiry adapter returns an empty list, so zero-audit claims hold only when
+  no cleanup rows are returned.
+- The draft replaced `canReacquire` with "always true" and used a Date-returning time double; the
+  accepted tests load the real modules.
+- No production code changed; this lab is not a correctness certification of the lock system.
+
+## Not executed for this documentation pass
+
+`npm test` (four Vitest files), `next build`, the UI, and every finding in 06.
+
+## How to reproduce
+
+From the repo root, on a Node version whose `node:module` exports `stripTypeScriptTypes`, run the
+command above. **Check:** six passing tests; an `Unstubbed external dependency` error means
+`lockService.ts` gained an import the fixture does not stub.

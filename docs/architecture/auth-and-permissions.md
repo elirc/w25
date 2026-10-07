@@ -7,6 +7,7 @@ Session resolution:
 - Session is resolved in `src/lib/auth/session.ts` by `resolveSession()` near the top third of the file.
 - The route helper in `src/lib/http/routeContext.ts` calls `resolveSession()` immediately inside `createRouteContext()`, before parsing request bodies.
 - The acting user comes from the `x-demo-user-id` header, but role and permission data come from `src/repositories/userRepository.ts`, not from the client.
+- If the header is missing, `resolveSession()` falls back to `DEFAULT_ACTOR_ID = "user_ops_olivia"` (lines 16 and 28), an OPERATOR with `locks:write` and `locks:simulate`. An unknown id is rejected with a 401, but no id at all is accepted. Any caller can also name any seeded user; nothing proves the caller is that user.
 
 Permission mapping:
 
@@ -35,6 +36,8 @@ Ownership checks beyond role checks:
 - Lock ownership checks happen deeper in `src/services/lockService.ts`.
 - `renewLock()` rejects callers who are neither the owner nor an admin.
 - `releaseLock()` allows admin override, but only after checking the current owner in the service layer.
+- The override is a role-name comparison (`session.user.role === "ADMIN"`, `src/services/lockService.ts:139` and `:195`). The `locks:force_release` permission granted to ADMIN is never checked anywhere, so it documents intent but enforces nothing.
+- `renewLock()` grants the same ADMIN override, but its `LOCK_RENEWED` audit does not record it; only the release audit carries `adminOverride`.
 - This matters because route-level permission checks answer "can this role attempt the action?" while service-level checks answer "can this actor touch this specific lock?"
 
 Why the checks are split this way:

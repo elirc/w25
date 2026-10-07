@@ -16,8 +16,8 @@ Request: Acquire a new optimistic lock from the dashboard
 3. `src/app/api/locks/route.ts` — `POST()` creates route context and parses the JSON body with `acquireLockSchema`.
 4. `src/lib/http/routeContext.ts` — `createRouteContext()` verifies the actor has `locks:write`.
 5. `src/lib/validation/lockSchemas.ts` — `acquireLockSchema.parse()` enforces scope, mode, fallback, and lease bounds.
-6. `src/services/lockService.ts` — `acquireLock()` computes `scopeKey`, expires old locks, and chooses optimistic or pessimistic acquisition.
-7. `src/repositories/lockRepository.ts` — `acquireOptimistically()` runs the compare-and-swap inside `mutateScope()`.
+6. `src/services/lockService.ts` — `acquireLock()` expires overdue locks (line 42), computes `scopeKey`, reads the existing row, and refuses with `LOCK_HELD` before any repository mutation if `canReacquire()` says the row is ACTIVE (lines 44-49). Otherwise it chooses optimistic or pessimistic acquisition.
+7. `src/repositories/lockRepository.ts` — `acquireOptimistically()` runs the compare-and-swap inside `mutateScope()`, which serializes operations per scope key through `MockStore.runSerialized()` (`src/lib/db/mockStore.ts:64-84`). A version mismatch returns `VERSION_CONFLICT`; the service then increments `contentionCount` and audits `LOCK_CONFLICT`.
 8. `src/repositories/lockAuditRepository.ts` — `create()` writes `LOCK_ACQUIRED` or `LOCK_CONFLICT`.
 9. Returns `201` with `{ ok: true, lock }` on success or `409` with `{ ok: false, failure }` on conflict
 

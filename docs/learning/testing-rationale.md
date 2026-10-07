@@ -14,4 +14,10 @@ This is the important state-machine test because delayed or retried clients ofte
 
 `src/services/__tests__/lockOwnershipIsolation.test.ts` — `blocks one operator from releasing another operator's active lock`
 
-This is the right data-isolation test for a non-tenant version of the product. Even without tenant IDs, the lock owner boundary is still a security boundary, and `src/services/lockService.ts` is responsible for enforcing it. A fuller production suite would add admin override success, ownership checks on renew, and cross-resource isolation when many scopes exist at once.
+This is the right data-isolation test for a non-tenant version of the product. Note that ownership is checked before lifecycle eligibility in `releaseLock()` and `renewLock()`, so a non-owner always gets `LOCK_NOT_OWNER`, whatever state the lock is in. Even without tenant IDs, the lock owner boundary is still a security boundary, and `src/services/lockService.ts` is responsible for enforcing it. A fuller production suite would add admin override success, ownership checks on renew, and cross-resource isolation when many scopes exist at once.
+
+`tests/runtime-lock-service-lab.test.mjs` — six service-contract cases (Node test runner, not Vitest)
+
+Added later and run with `node --experimental-vm-modules --test tests/runtime-lock-service-lab.test.mjs`. It loads the real `LockService`, state machine and time helper and stubs only the repositories, so it can show the difference between an ACTIVE lock refused by policy (`LOCK_HELD`, no writes, no audit) and an eligible request that loses a repository version race (`LOCK_VERSION_CONFLICT`, contention saved, `LOCK_CONFLICT` audited). It also covers non-owner release, owner release, expired renewal and admin release metadata. Its expiry stub returns no rows, so it says nothing about cleanup audits, and its repository is a fake, so it says nothing about real concurrency.
+
+Still untested anywhere: two concurrent acquisitions through the real `MockStore.runSerialized()`, ADMIN renewal of another user's lock, and the default-actor fallback in `src/lib/auth/session.ts`.
